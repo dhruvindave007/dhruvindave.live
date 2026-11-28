@@ -7,10 +7,16 @@ exclude:
   - README.md
 # Next.js export folders and files start with an underscore
 include:
-  - system-dna/_next
-  - system-dna/_not-found
-  - system-dna/__next.__PAGE__.txt
-  - system-dna/__next._full.txt
-  - system-dna/__next._head.txt
-  - system-dna/__next._index.txt
-  - system-dna/__next._tree.txt
+  - _next
+  - _not-found
+  - __next.__PAGE__.txt
+  - __next._full.txt
+  - __next._head.txt
+  - __next._index.txt
+  - __next._tree.txt
+  - __next._not-found.txt
+  - __PAGE__.txt
+  - __next._not-found
+  - _buildManifest.js
+  - _ssgManifest.js
+  - _clientMiddlewareManifest.js
