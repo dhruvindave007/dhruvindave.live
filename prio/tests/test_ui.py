@@ -1,5 +1,6 @@
 """Exercise the public showcase through its deployed path structure."""
 import os
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +25,9 @@ def check_size(page, width):
     assert viewport == width and content <= width + 1, (viewport, content)
 
 
+FONT_HOSTS = {'fonts.googleapis.com', 'fonts.gstatic.com'}
+
+
 def run_viewport(browser, base, name, width, height, output):
     touch = width <= 768
     context = browser.new_context(
@@ -33,67 +37,54 @@ def run_viewport(browser, base, name, width, height, output):
         reduced_motion='reduce' if touch else 'no-preference',
     )
     page = context.new_page()
-    page.set_default_timeout(5000)
+    page.set_default_timeout(6000)
     errors, unexpected = [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('requestfailed', lambda request: errors.append(f'{request.url}: {request.failure}'))
     page.on('response', lambda response: errors.append(f'{response.status} {response.url}')
             if response.status >= 400 else None)
     page.on('request', lambda request: unexpected.append(request.url)
-            if urlparse(request.url).netloc != urlparse(base).netloc else None)
+            if urlparse(request.url).netloc not in (urlparse(base).netloc, *FONT_HOSTS) else None)
 
     try:
         response = page.goto(f'{base}/prio/', wait_until='load')
         assert response.ok
         check_size(page, width)
-        expect(page.get_by_role('heading', level=1)).to_have_text('From conversation to task.')
-        expect(page.locator('[data-stage-button]')).to_have_count(4)
-        expect(page.locator('form, input, iframe')).to_have_count(0)
-        expect(page.locator('script')).to_have_attribute('src', './workflow.js')
-        expect(page.locator('a:not([href="./"], [href="../"], [href^="#"])')).to_have_count(0)
 
-        if output:
-            page.screenshot(path=output / f'{name}-landing.png', animations='disabled', full_page=True)
-
-        page.keyboard.press('Tab')
-        skip = page.get_by_role('link', name='Skip to content')
-        expect(skip).to_be_focused()
-        page.keyboard.press('Enter')
-        expect(page.locator('main')).to_be_focused()
-
+        # The logo loading screen hands over to the header, or never shows with reduced motion.
+        expect(page.locator('#loader')).to_have_count(0)
+        expect(page.locator('#navLogo')).to_be_visible()
         if touch:
-            assert page.locator('.marks-input i').first.evaluate(
+            assert page.locator('#navLogo .pmark i').first.evaluate(
                 "el => getComputedStyle(el).animationName"
             ) == 'none'
 
-        for label, heading in [('AI Entry', 'AI Entry'), ('Review', 'Team review'),
-                               ('Priorities', 'Team priorities'), ('Conversation', 'Conversation')]:
-            control = page.get_by_role('button', name=label, exact=True)
-            if touch:
-                control.tap()
-            else:
-                control.focus()
-                page.keyboard.press('Space')
-            expect(control).to_have_attribute('aria-pressed', 'true')
-            expect(page.locator('[data-stage-detail]:visible h3')).to_have_text(heading)
-            check_size(page, width)
-            if output and label == 'AI Entry':
-                page.evaluate("document.activeElement.blur(); window.scrollTo({top:0, behavior:'instant'})")
-                page.screenshot(path=output / f'{name}-prio-ai-entry.png',
-                                animations='disabled', full_page=True)
+        expect(page.get_by_role('heading', level=1)).to_have_text('Stop digging. Start deciding.')
+        expect(page.get_by_text('Not public yet')).to_be_visible()
+        expect(page.locator('form, input, iframe')).to_have_count(0)
+        expect(page.locator('a[href^="http"], a[href^="//"], a[target]')).to_have_count(0)
+        for href in page.locator('a[href]').evaluate_all('els => els.map(a => a.getAttribute("href"))'):
+            assert href.startswith('#') or href in ('/', '/work/prio/', '/work/prio/#prio-film'), href
 
-        entry = page.get_by_role('link', name='Explore the workflow')
-        if touch:
-            entry.tap()
-            assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == 'auto'
-        else:
-            entry.focus()
-            page.keyboard.press('Enter')
-        expect(page).to_have_url(f'{base}/prio/#workflow-title')
-        expect(page.get_by_role('heading', name='How work enters Prio')).to_be_in_viewport()
+        # The demo card checks the team's 18 tasks by itself, then shows the four that need the manager.
+        sort = page.get_by_role('button', name='Show my 4')
+        expect(sort).to_be_enabled(timeout=15000)
+        sort.tap() if touch else sort.click()
+        expect(page.locator('#tcard')).to_have_class(re.compile(r'\bsorted\b'))
+        expect(page.locator('#rows .tr.sig:visible')).to_have_count(4)
+        check_size(page, width)
 
-        portfolio = page.get_by_role('link', name='Back to portfolio')
-        expect(portfolio).to_have_attribute('href', '../')
+        if output:
+            page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+            page.screenshot(path=output / f'{name}-landing.png', animations='disabled', full_page=True)
+
+        # The ranked list reorders from the keyboard too.
+        first = page.locator('#rank .tt').first.text_content()
+        page.locator('#rank .grip').first.focus()
+        page.keyboard.press('ArrowDown')
+        assert page.locator('#rank .tt').nth(1).text_content() == first
+
+        expect(page.get_by_role('link', name='Read the case study')).to_have_attribute('href', '/work/prio/')
         assert not errors, errors
         assert not unexpected, unexpected
         print(f'{name} {width}×{height}: passed', flush=True)
@@ -125,11 +116,12 @@ def main():
                 browser.close()
                 request = playwright.request.new_context(base_url=base)
                 try:
-                    for path in ('/Dhruvin_Dave_AI_Engineer_CV.pdf', '/work/office-vision-twin.html',
-                                 '/work/airfieldshield.html', '/work/musicai.html',
-                                 '/work/janmitra.html', '/work/groundcheck.html'):
+                    # Work pages live in folders since the clean URLs change, and the landing page links to Prio's.
+                    for path in ('/Dhruvin_Dave_AI_Engineer_CV.pdf', '/work/prio/', '/work/office-vision-twin/',
+                                 '/work/airfieldshield/', '/work/musicai/',
+                                 '/work/janmitra/', '/work/groundcheck/'):
                         assert request.get(path).ok, path
-                    for former_asset in ('demo.html', 'demo.js'):
+                    for former_asset in ('demo.html', 'demo.js', 'workflow.js', 'styles.css'):
                         assert request.get(f'/prio/{former_asset}').status == 404
                 finally:
                     request.dispose()
