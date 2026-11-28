@@ -2,4 +2,4 @@
 2:I[39756,["/system-dna/_next/static/chunks/391f5__61xkcs.js","/system-dna/_next/static/chunks/14mrh2-p_w84d.js","/system-dna/_next/static/chunks/20_s4sdqavqbs.js"],"default"]
 3:I[37457,["/system-dna/_next/static/chunks/391f5__61xkcs.js","/system-dna/_next/static/chunks/14mrh2-p_w84d.js","/system-dna/_next/static/chunks/20_s4sdqavqbs.js"],"default"]
 4:[]
-0:{"rsc":["$","$1","c",{"children":[null,["$","$L2",null,{"parallelRouterKey":"children","template":["$","$L3",null,{}]}]]}],"isPartial":false,"staleTime":300,"varyParams":"$W4","buildId":"ZYLGfskct1urGpusQjIPS"}
+0:{"rsc":["$","$1","c",{"children":[null,["$","$L2",null,{"parallelRouterKey":"children","template":["$","$L3",null,{}]}]]}],"isPartial":false,"staleTime":300,"varyParams":"$W4","buildId":"QO3Cqv0K_vBk5kb9DFUzF"}
