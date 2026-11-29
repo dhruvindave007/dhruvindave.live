@@ -249,3 +249,4 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
   .twin-wrap .tw-range__note{position:static;display:block;margin-top:4px;color:var(--muted)}
 }
 @media (max-width:760px){.twin-wrap>p,.twin-wrap>.tw-cap{padding-inline:8px}}
+.p-title .actions{margin-top:28px}@media (max-width:760px){.p-title .actions .btn{width:100%;justify-content:center;min-height:52px;font-size:16px}}
